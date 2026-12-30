@@ -29,7 +29,7 @@ class ChatServiceTest {
     private final ModelClient model = mock();
     private final AuditLog auditLog = mock();
     private final ChatService service = new ChatService(new PromptGuard(), new PiiMasker(), model, auditLog,
-            new GatewayProperties(35, "test-hash-key-that-is-long-enough"));
+            new GatewayProperties(35, "test-hash-key-that-is-long-enough", List.of(), null));
 
     @Test
     void answersSafePrompt() {

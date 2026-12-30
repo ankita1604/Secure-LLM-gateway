@@ -2,27 +2,48 @@ package io.github.ankita1604.gateway.guard;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@WebMvcTest(controllers = GuardController.class, properties = "gateway.audit-hash-key=test-hash-key-that-is-long-enough")
-@Import(PromptGuard.class)
+import io.github.ankita1604.gateway.GatewayProperties;
+import io.github.ankita1604.gateway.access.ApiKeys;
+import io.github.ankita1604.gateway.access.RateLimiter;
+
+@WebMvcTest(GuardController.class)
+@ActiveProfiles("local")
+@Import({PromptGuard.class, ApiKeys.class})
+@EnableConfigurationProperties(GatewayProperties.class)
 class GuardControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockitoBean
+    private RateLimiter rateLimiter;
+
+    @BeforeEach
+    void allowEveryRequest() {
+        given(rateLimiter.tryAcquire("local")).willReturn(Duration.ZERO);
+    }
 
     @Test
     void returnsScoreAndReasons() throws Exception {
@@ -73,7 +94,12 @@ class GuardControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }
 
+    @Test
+    void rejectsOversizedBody() throws Exception {
+        check("{\"text\": \"hi\", \"extra\": \"" + "a".repeat(100_000) + "\"}").andExpect(status().isBadRequest());
+    }
+
     private ResultActions check(String body) throws Exception {
-        return mvc.perform(post("/guard/check").contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(post("/guard/check").header("X-API-Key", "local-dev-key").contentType(MediaType.APPLICATION_JSON).content(body));
     }
 }
