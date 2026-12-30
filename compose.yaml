@@ -1,11 +1,31 @@
-# Databases for local development.
+# The gateway and its databases, for your own computer only.
+#   Everything:          docker compose up --build
+#   Only the databases:  docker compose up postgres redis
 services:
+  gateway:
+    build: .
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/gateway
+      SPRING_DATA_REDIS_URL: redis://redis:6379
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
   postgres:
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: gateway
       POSTGRES_USER: gateway
       POSTGRES_PASSWORD: gateway
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gateway -h 127.0.0.1"]
+      interval: 2s
+      retries: 15
     ports:
       - "127.0.0.1:5432:5432"
 

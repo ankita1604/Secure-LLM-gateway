@@ -1,0 +1,24 @@
+# Render reads this file to create the service. In Render: New > Blueprint, then choose this repo.
+# Render asks for every value marked "sync: false". None of them belongs in git.
+services:
+  - type: web
+    name: secure-llm-gateway
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health
+    # Deploy only after GitHub Actions passes.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_DATA_REDIS_URL
+        sync: false
+      - key: GATEWAY_API_KEYS
+        sync: false
+      - key: GATEWAY_AUDIT_HASH_KEY
+        generateValue: true
