@@ -17,7 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@WebMvcTest(GuardController.class)
+@WebMvcTest(controllers = GuardController.class, properties = "gateway.audit-hash-key=test-hash-key-that-is-long-enough")
 @Import(PromptGuard.class)
 class GuardControllerTest {
 
