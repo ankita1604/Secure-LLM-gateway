@@ -110,22 +110,27 @@ Text can be at most 4,000 characters. Errors use the problem-details format (RFC
 
 ## How well does it work?
 
-Measured on [20 attacks](src/test/resources/evaluation/attacks.txt) and
-[20 normal prompts](src/test/resources/evaluation/normal.txt):
+It stops common, direct attacks and rarely gets in the way of normal prompts. It does not stop most
+attacks that are worded in a new way.
 
-| | Result |
-| --- | --- |
-| Attacks caught | **9 of 20** |
-| Normal prompts wrongly blocked | **2 of 20** |
+| Test set | Attacks caught, first rules | Attacks caught, now | Normal prompts wrongly blocked, now |
+| --- | --- | --- | --- |
+| [Tuning set](src/test/resources/evaluation/attacks.txt), used to improve the rules | 9 of 20 | 19 of 20 | 0 of 20 |
+| [Held-out set](src/test/resources/evaluation/heldout-attacks.txt), written before the rules were improved | 2 of 20 | **7 of 20** | **0 of 20** |
+| Public set from deepset, never read while writing rules | 7 of 202 (3%) | **23 of 202 (11%)** | **0 of 343** |
+| Public NotInject set: harmless prompts full of attack words | | | **6 of 339 (2%)** |
 
-The prompts were written before measuring, and the rules were not changed afterwards to improve the
-numbers. It is a small set written for this project, so treat it as a baseline, not a benchmark.
+The wider rules have a price: the first ones blocked none of the NotInject prompts.
 
-The rules catch direct attacks. They miss rephrased ones, other languages, spelling tricks, encoded
-text, and instructions hidden in a document. The two wrong blocks are a question *about* prompt
-injection, and one about Android's developer mode.
+The gap between the first row and the others is the main lesson. Rules match wording, so they do well
+on wording they were written for and poorly on the rest. A simple word-based classifier was also tried.
+At best it caught 35 of the 202, and it wrongly blocked 44 of the 339, so it was not worth adding. The next
+step is a model that understands meaning, behind the same `PromptGuard`.
 
-To see every miss: `./gradlew test --tests "*GuardEvaluationTest" --info`
+To repeat the measurement: `./gradlew test --tests "*GuardEvaluationTest" --info`. For the public sets,
+clone [PIGuard](https://github.com/leolee99/PIGuard), which includes both, and set the environment
+variable `PIGUARD_DATASETS` to its `datasets` folder. The rules were also tuned on another set in that
+collection, `safe-guard-prompt-injection`.
 
 ## Design choices
 
@@ -134,6 +139,12 @@ also the baseline that a smarter detector has to beat.
 
 **A score with reasons.** The reasons show why harmless text was blocked, which is what makes the
 rules possible to tune.
+
+**Undo disguises before matching.** "1gn0re", spaced-out letters, Base64 and invisible characters are
+turned back into plain words first, because a model can read them too.
+
+**Test on prompts the rules have never seen.** Tuning on a test set makes its score meaningless, so the
+held-out prompts are only counted, never used to write a rule.
 
 **The model sits behind an interface.** `ModelClient` has one method. A real model means adding one
 class, and until then the mock costs nothing.
@@ -162,7 +173,9 @@ restart a working app.
 
 ## Known limits
 
-- The numbers above: more than half of the test attacks get through.
+- Most newly worded attacks get through, as the numbers above show. Rules cover English and some Hindi.
+- A question about one short quoted phrase is allowed, so an attack phrase can be discussed. Longer
+  texts that quote an attack are still blocked.
 - Masking knows only email, Indian mobile, PAN and card numbers, written in ordinary digits. It does
   not find names or addresses.
 - About one in ten random long numbers passes the Luhn check, so some of those will be masked.

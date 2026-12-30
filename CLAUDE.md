@@ -11,7 +11,8 @@ before they reach a language model.
 ## Layout (`io.github.ankita1604.gateway`)
 - `access/`: API keys, rate limits, and the interceptor that applies both
 - `chat/`: `POST /chat`; `ChatService` holds the order of the steps
-- `guard/`: `POST /guard/check`, `PromptGuard` (scoring) and `GuardRule` (patterns and points)
+- `guard/`: `POST /guard/check`, `PromptGuard` (scoring), `GuardRule` (patterns and points)
+  and `Readings` (undoes disguises)
 - `pii/`: masks personal data
 - `model/`: the `ModelClient` interface and the mock
 - `audit/`: writes the audit row; the table is in `src/main/resources/db/migration`
@@ -22,6 +23,7 @@ before they reach a language model.
 - Every new rule needs a test for an attack it catches and a harmless sentence it must not flag.
 - Keep repetition between words bounded in patterns, so hostile input cannot slow them down.
 - When a rule changes, run `GuardEvaluationTest` and update its limits and the README numbers.
+- Never write a rule for a line in a `heldout` file. Those files are only for counting.
 - Never edit a Flyway migration that has been deployed. Add a new one.
 - Never log or return the submitted text in errors.
 - Add a dependency only when the current feature uses it.
